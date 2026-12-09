@@ -1,29 +1,56 @@
 # CSE 455 Final Project
 
-Cat Feeder ID System is a computer vision demo that detects cats in webcam or video footage and matches their faces against locally enrolled cats. It also includes a still-photo classification mode.
+Cat Feeder ID System is a computer vision demo that detects cats in webcam or video footage, matches their faces against locally enrolled cats, and simulates an autofeeder (`should_dispense_food`) for a selected target cat. It also includes a still-photo classification mode.
 
 ## Setup
 
-The demo was tested with Python 3.11.7. From the repository root, install the pinned dependencies in your Python environment.
+The demo was tested with Python 3.11.7. From the repository root, install the pinned dependencies in your Python environment:
 
 ```bash
 python -m pip install -r requirements.txt
+```
+
+### Optional: Enable CUDA GPU acceleration
+
+`demo.py` automatically uses `cuda` when PyTorch detects a compatible GPU and falls back to `cpu` otherwise. On Windows/Linux, installing from PyPI via `requirements.txt` alone installs the CPU-only build of PyTorch. If you have an NVIDIA GPU, install the CUDA-enabled PyTorch wheels (`cu121` or `cu118`) after installing `requirements.txt`:
+
+```bash
+python -m pip install --force-reinstall torch==2.3.1 torchvision==0.18.1 --index-url https://download.pytorch.org/whl/cu121
 ```
 
 The repository includes the fine-tuned ResNet18 checkpoint and its class mapping. On the first webcam or video run, torchvision downloads the pretrained SSDLite weights.
 
 ## Run the demo
 
-For webcam or video identification, add one or more reference photos per cat under `enrolled_cats/<cat-name>/`. The folder name becomes the displayed identity. Reference photos can be JPEG, PNG, or WebP. Keep your photos and videos in your local checkout.
+For webcam or video identification, add one or more clear, front-facing reference photos per cat under `enrolled_cats/<cat-name>/`. The folder name becomes the cat's identity in the GUI. Reference photos can be JPEG, PNG, or WebP. Keep your photos and videos in your local checkout.
 
 ```bash
 python demo.py
 python demo.py --camera 1
-python demo.py --video /path/to/clip.mov
-python demo.py --video /path/to/clip.mov --threshold 0.85
+python demo.py --video /path/to/clip.mp4
+python demo.py --video /path/to/clip.mp4 --threshold 0.85 --target gus
+python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 ```
 
-Press **q** or **Esc** to close the demo window. The default identity similarity threshold is `0.8`.
+### Interactive GUI controls
+
+- **Startup cat picker:** Unless `--target` is passed, a GUI picker lists all loaded subfolders from `enrolled_cats/`. Click a cat (or press `1`–`9`) to start.
+- **Live autofeeder HUD:** The top bar displays `should_dispense_food: True` (green) when the target cat is recognized at or above `--threshold`, or `should_dispense_food: False` (red) otherwise. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
+- **Window & quit:** The display window is capped at `--max-height` (default `1080` px) and can also be resized by dragging its edges (though this is buggier than just setting max-height). Press **q** or **Esc** (or close the window) to quit.
+
+### CLI options
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `photo` | *(none)* | Optional still photo path; runs original checkpoint class prediction and exits. |
+| `--camera` | `0` | Uses webcam to classify cats live. |
+| `--video` | *(none)* | Path to a local video file to process instead of the webcam. |
+| `--threshold` | `0.8` | Minimum cosine similarity (`0.0`–`1.0`) required to match an enrolled cat. |
+| `--target` | *(GUI picker)* | Pre-select the enrolled cat name to dispense food for and skip the startup picker. |
+| `--max-height` | `1080` | Maximum total window height in pixels (minimum `240`), including the top HUD. |
+| `--fps` | `12.0` | Target max FPS for `--video` playback (skips intermediate frames for speed; pass `0` for native video FPS). |
+
+### Still-photo classification mode
 
 To classify a still photo with the checkpoint's original class labels, pass it as a positional argument. This mode reports the top candidate and its softmax score.
 
@@ -35,4 +62,5 @@ python demo.py /path/to/photo.jpg
 
 1. Pretrained SSDLite detects cat bodies in each frame.
 2. OpenCV searches for a cat face inside each body box. If it misses, the demo still draws the body box and displays `Cat detected - Face not found`.
-3. ResNet18 encodes each detected face and compares it with the enrolled references using cosine similarity. The demo displays the best match when it meets the threshold, or `Unknown cat` when it falls below it.
+3. ResNet18 encodes each detected face and compares it with the enrolled references using cosine similarity.
+4. When a face meets `--threshold` and matches the selected target cat, `should_dispense_food` becomes `True`; other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.

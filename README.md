@@ -4,10 +4,10 @@ Cat Feeder ID System is a computer vision demo that detects cats in webcam or vi
 
 ## Setup
 
-From the repository root, install the dependencies in your Python environment.
+The demo was tested with Python 3.11.7. From the repository root, install the pinned dependencies in your Python environment.
 
 ```bash
-python -m pip install torch torchvision opencv-python Pillow numpy
+python -m pip install -r requirements.txt
 ```
 
 The repository includes the fine-tuned ResNet18 checkpoint and its class mapping. On the first webcam or video run, torchvision downloads the pretrained SSDLite weights.

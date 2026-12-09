@@ -36,7 +36,7 @@ python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 
 - **Startup cat picker:** Unless `--target` is passed, a GUI picker lists all loaded subfolders from `enrolled_cats/`. Click a cat (or press `1`–`9`) to start.
 - **Live autofeeder HUD:** The top bar displays `should_dispense_food: True` (green) when the target cat is recognized at or above `--threshold`, or `should_dispense_food: False` (red) otherwise. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
-- **Window & quit:** The display window is capped at `--max-height` (default `1080` px) and can also be resized by dragging its edges (though this is buggier than just setting max-height). Press **q** or **Esc** (or close the window) to quit.
+- **Window & quit:** The display window height is capped at `--max-height` (default `1080` px). Press **q** or **Esc** (or close the window) to quit.
 
 ### CLI options
 

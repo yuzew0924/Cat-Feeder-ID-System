@@ -25,7 +25,11 @@ def main():
     checkpoint = torch.load(
         folder / "resnet18_finetuned_best.pth", map_location="cpu", weights_only=True
     )
-    model.load_state_dict(checkpoint.get("model_state_dict", checkpoint))
+    state_dict = checkpoint.get("model_state_dict", checkpoint)
+    # The fine-tuned model saved its linear classifier at index 1.
+    if "fc.1.weight" in state_dict and "fc.weight" not in state_dict:
+        model.fc = nn.Sequential(nn.Identity(), model.fc)
+    model.load_state_dict(state_dict)
     model.eval()
 
     preprocess = transforms.Compose([
@@ -48,6 +52,11 @@ def main():
 
     import cv2
 
+    cascade_path = Path(cv2.data.haarcascades) / "haarcascade_frontalcatface_extended.xml"
+    detector = cv2.CascadeClassifier(str(cascade_path))
+    if detector.empty():
+        parser.exit(1, f"Could not load cat-face detector: {cascade_path}\n")
+
     camera = cv2.VideoCapture(args.camera)
     window = "Cat ID (press q to quit)"
     try:
@@ -58,17 +67,22 @@ def main():
             if not ok:
                 parser.exit(1, "Could not read a frame from the webcam.\n")
 
-            height, width = frame.shape[:2]
-            side = max(1, min(height, width) // 2)
-            x, y = (width - side) // 2, (height - side) // 2
-            crop = frame[y:y + side, x:x + side]
-            rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-            name, score = predict(Image.fromarray(rgb))
-
-            cv2.rectangle(frame, (x, y), (x + side, y + side), (0, 255, 0), 2)
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = detector.detectMultiScale(
+                cv2.equalizeHist(gray), scaleFactor=1.1, minNeighbors=5, minSize=(48, 48)
+            )
+            label = "No cat"
+            color = (0, 200, 255)
+            if len(faces):
+                x, y, width, height = map(int, max(faces, key=lambda box: box[2] * box[3]))
+                crop = frame[y:y + height, x:x + width]
+                rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+                name, score = predict(Image.fromarray(rgb))
+                label = f"Candidate: {name} ({score:.1%})"
+                color = (0, 255, 0)
+                cv2.rectangle(frame, (x, y), (x + width, y + height), color, 2)
             cv2.putText(
-                frame, f"Candidate: {name} ({score:.1%})", (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2,
+                frame, label, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2,
             )
             cv2.imshow(window, frame)
             if cv2.waitKey(1) & 0xFF in (ord("q"), 27):

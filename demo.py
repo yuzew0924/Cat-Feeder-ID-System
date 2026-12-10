@@ -330,6 +330,12 @@ def main():
     parser.add_argument("--camera", type=int, default=0, help="Webcam index (default: 0).")
     parser.add_argument("--video", type=Path, help="Run detection and identification on a local video.")
     parser.add_argument(
+        "--model",
+        choices=("resnet18", "convnext"),
+        default="resnet18",
+        help="Identity model to use (default: resnet18).",
+    )
+    parser.add_argument(
         "--threshold",
         type=float,
         default=DEFAULT_THRESHOLD,
@@ -377,15 +383,19 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    model = models.resnet18(weights=None)
-    model.fc = nn.Linear(model.fc.in_features, len(class_to_idx))
-    checkpoint = torch.load(
-        folder / "resnet18_finetuned_best.pth", map_location=device, weights_only=True
-    )
+    checkpoint_path = folder / f"{args.model}_finetuned_best.pth"
+    if not checkpoint_path.is_file():
+        parser.error(f"Missing checkpoint for --model {args.model}: {checkpoint_path}")
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     state_dict = checkpoint.get("model_state_dict", checkpoint)
-    # The fine-tuned model saved its linear classifier at index 1.
-    if "fc.1.weight" in state_dict and "fc.weight" not in state_dict:
-        model.fc = nn.Sequential(nn.Identity(), model.fc)
+    if args.model == "convnext":
+        model = models.convnext_tiny(weights=None, num_classes=len(class_to_idx))
+        if "classifier.2.1.weight" in state_dict:
+            model.classifier[2] = nn.Sequential(nn.Identity(), model.classifier[2])
+    else:
+        model = models.resnet18(weights=None, num_classes=len(class_to_idx))
+        if "fc.1.weight" in state_dict and "fc.weight" not in state_dict:
+            model.fc = nn.Sequential(nn.Identity(), model.fc)
     model.load_state_dict(state_dict)
     model.to(device).eval()
 
@@ -422,7 +432,11 @@ def main():
     if fallback_detector.empty():
         parser.exit(1, f"Could not load fallback cat-face detector: {fallback_path}\n")
 
-    model.fc = nn.Identity()
+    # Keep ConvNeXt's pooling, normalization, and flattening for face embeddings.
+    if args.model == "convnext":
+        model.classifier[2] = nn.Identity()
+    else:
+        model.fc = nn.Identity()
 
     @torch.inference_mode()
     def embedding(image):
@@ -458,7 +472,7 @@ def main():
     if args.target is not None and args.target not in cat_names:
         parser.exit(1, f"Target cat {args.target!r} not found in {enrollment_dir}/. Available: {', '.join(cat_names)}\n")
     gallery = torch.stack(references).to(device)
-    print(f"Loaded {len(names)} photos for {len(cat_names)} cats ({device.type}).")
+    print(f"Loaded {len(names)} photos for {len(cat_names)} cats ({args.model}, {device.type}).")
 
     body_weights = SSDLite320_MobileNet_V3_Large_Weights.DEFAULT
     body_detector = ssdlite320_mobilenet_v3_large(weights=body_weights).to(device).eval()

@@ -20,6 +20,8 @@ python -m pip install --force-reinstall torch==2.3.1 torchvision==0.18.1 --index
 
 The repository includes the fine-tuned ResNet18 checkpoint and its class mapping. On the first webcam or video run, torchvision downloads the pretrained SSDLite weights.
 
+To try the fine-tuned ConvNeXt-Tiny model, place `convnext_finetuned_best.pth` next to `demo.py` and run `python demo.py --model convnext`. The model flag also works with `--video` and still photos.
+
 ## Run the demo
 
 For webcam or video identification, add one or more clear, front-facing reference photos per cat under `enrolled_cats/<cat-name>/`. The folder name becomes the cat's identity in the GUI. Reference photos can be JPEG, PNG, or WebP. Keep your photos and videos in your local checkout.
@@ -45,6 +47,7 @@ python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 | `photo` | *(none)* | Optional still photo path; runs original checkpoint class prediction and exits. |
 | `--camera` | `0` | Uses webcam to classify cats live. |
 | `--video` | *(none)* | Path to a local video file to process instead of the webcam. |
+| `--model` | `resnet18` | Identity model to use. Choose `resnet18` or `convnext`. |
 | `--threshold` | `0.8` | Minimum cosine similarity (`0.0`–`1.0`) required to match an enrolled cat. |
 | `--target` | *(GUI picker)* | Pre-select the enrolled cat name to dispense food for and skip the startup picker. |
 | `--max-height` | `1080` | Maximum total window height in pixels (minimum `240`), including the top HUD. |
@@ -62,5 +65,5 @@ python demo.py /path/to/photo.jpg
 
 1. Pretrained SSDLite detects cat bodies in each frame.
 2. OpenCV searches for a cat face inside each body box. If it misses, the demo still draws the body box and displays `Cat detected - Face not found`.
-3. ResNet18 encodes each detected face and compares it with the enrolled references using cosine similarity.
+3. The selected identity model encodes each detected face and compares it with the enrolled references using cosine similarity.
 4. When a single cat is detected in the frame and its face meets `--threshold` and matches the selected target cat, `should_dispense_food` becomes `True`; if multiple cats are detected, `should_dispense_food` stays `False`. Other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.

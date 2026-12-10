@@ -3,6 +3,7 @@ import ctypes
 import json
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -342,6 +343,11 @@ def main():
         help=f"Minimum enrollment cosine similarity (default: {DEFAULT_THRESHOLD}).",
     )
     parser.add_argument(
+        "--multiframe",
+        action="store_true",
+        help="Require a match in the current frame and at least 3 of the latest 5 processed frames.",
+    )
+    parser.add_argument(
         "--target",
         type=str,
         help="Enrolled cat name the autofeeder should dispense food for (skips startup picker).",
@@ -526,6 +532,8 @@ def main():
         grab_debt = 0.0
         read_frame = False
         first_frame = True
+        match_history = deque(maxlen=5)
+        history_target = None
         while True:
             frame_start = time.perf_counter()
             ok, frame = capture.read()
@@ -580,6 +588,16 @@ def main():
 
             if frame_texts:
                 draw_texts(annotated, frame_texts)
+
+            if args.multiframe:
+                if target_cat != history_target or len(bodies) > 1:
+                    match_history.clear()
+                history_target = target_cat
+                if len(bodies) > 1:
+                    should_dispense_food = False
+                else:
+                    match_history.append(should_dispense_food)
+                    should_dispense_food = should_dispense_food and sum(match_history) >= 3
 
             display_frame, ui_state["buttons"] = add_feeder_hud(
                 annotated, cat_names, target_cat, should_dispense_food

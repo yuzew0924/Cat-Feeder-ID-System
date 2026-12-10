@@ -37,7 +37,7 @@ python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 ### Interactive GUI controls
 
 - **Startup cat picker:** Unless `--target` is passed, a GUI picker lists all loaded subfolders from `enrolled_cats/`. Click a cat (or press `1`–`9`) to start.
-- **Live autofeeder HUD:** The top bar displays `should_dispense_food: True` (green) when the target cat is the only cat detected and matches at or above `--threshold`, or `should_dispense_food: False` (red) otherwise. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
+- **Live autofeeder HUD:** The top bar shows whether feeding is allowed under the selected voting mode. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
 - **Window & quit:** The display window height is capped at `--max-height` (default `1080` px). Press **q** or **Esc** (or close the window) to quit.
 
 ### CLI options
@@ -49,9 +49,21 @@ python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 | `--video` | *(none)* | Path to a local video file to process instead of the webcam. |
 | `--model` | `resnet18` | Identity model to use. Choose `resnet18` or `convnext`. |
 | `--threshold` | `0.8` | Minimum cosine similarity (`0.0`–`1.0`) required to match an enrolled cat. |
+| `--multiframe` | Off | Require the current frame to pass and at least 3 of the latest 5 processed frames to pass. |
 | `--target` | *(GUI picker)* | Pre-select the enrolled cat name to dispense food for and skip the startup picker. |
 | `--max-height` | `1080` | Maximum total window height in pixels (minimum `240`), including the top HUD. |
 | `--fps` | `12.0` | Target max FPS for `--video` playback (skips intermediate frames for speed; pass `0` for native video FPS). |
+
+### Multi-frame voting
+
+The webcam and video demo use single-frame decisions by default. A frame passes when exactly one cat is detected and its face matches the selected target at or above `--threshold`. Add `--multiframe` to enable voting.
+
+```bash
+python demo.py --multiframe --target gus
+python demo.py --video /path/to/clip.mp4 --multiframe --target gus
+```
+
+With voting enabled, feeding is allowed only when the current frame passes and at least 3 of the latest 5 processed frames, including the current frame, pass. Feeding stops as soon as the current frame fails. Detecting multiple cats stops feeding immediately and clears the vote history. Switching the target cat also clears the history.
 
 ### Still-photo classification mode
 
@@ -66,4 +78,4 @@ python demo.py /path/to/photo.jpg
 1. Pretrained SSDLite detects cat bodies in each frame.
 2. OpenCV searches for a cat face inside each body box. If it misses, the demo still draws the body box and displays `Cat detected - Face not found`.
 3. The selected identity model encodes each detected face and compares it with the enrolled references using cosine similarity.
-4. When a single cat is detected in the frame and its face meets `--threshold` and matches the selected target cat, `should_dispense_food` becomes `True`; if multiple cats are detected, `should_dispense_food` stays `False`. Other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.
+4. The feeding decision uses the current frame by default and also uses recent votes when `--multiframe` is enabled. Other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.

@@ -547,7 +547,7 @@ def main():
                     if score.item() >= args.threshold:
                         matched_cat = names[index.item()]
                         if matched_cat == target_cat:
-                            should_dispense_food = True
+                            should_dispense_food = len(bodies) == 1
                             label = f"{matched_cat} ({score.item():.2f})"
                             color = COLOR_MATCH
                         else:

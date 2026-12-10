@@ -35,7 +35,7 @@ python demo.py --video /path/to/clip.mp4 --fps 8 --max-height 960
 ### Interactive GUI controls
 
 - **Startup cat picker:** Unless `--target` is passed, a GUI picker lists all loaded subfolders from `enrolled_cats/`. Click a cat (or press `1`–`9`) to start.
-- **Live autofeeder HUD:** The top bar displays `should_dispense_food: True` (green) when the target cat is recognized at or above `--threshold`, or `should_dispense_food: False` (red) otherwise. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
+- **Live autofeeder HUD:** The top bar displays `should_dispense_food: True` (green) when the target cat is the only cat detected and matches at or above `--threshold`, or `should_dispense_food: False` (red) otherwise. Click any `Look for:` button (or press `1`–`9`) to switch the target cat.
 - **Window & quit:** The display window height is capped at `--max-height` (default `1080` px). Press **q** or **Esc** (or close the window) to quit.
 
 ### CLI options
@@ -63,4 +63,4 @@ python demo.py /path/to/photo.jpg
 1. Pretrained SSDLite detects cat bodies in each frame.
 2. OpenCV searches for a cat face inside each body box. If it misses, the demo still draws the body box and displays `Cat detected - Face not found`.
 3. ResNet18 encodes each detected face and compares it with the enrolled references using cosine similarity.
-4. When a face meets `--threshold` and matches the selected target cat, `should_dispense_food` becomes `True`; other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.
+4. When a single cat is detected in the frame and its face meets `--threshold` and matches the selected target cat, `should_dispense_food` becomes `True`; if multiple cats are detected, `should_dispense_food` stays `False`. Other enrolled cats are marked `Wrong cat`, and matches below `--threshold` are labeled `Unknown cat`.

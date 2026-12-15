@@ -525,17 +525,17 @@ def main():
         if args.video is not None and source_fps > 0:
             effective_fps = min(source_fps, args.fps) if args.fps > 0 else source_fps
             frame_step = source_fps / effective_fps
-            target_frame_ms = 1000.0 / effective_fps
+            frame_interval_s = 1.0 / effective_fps
         else:
             frame_step = 1.0
-            target_frame_ms = 0.0
+            frame_interval_s = 0.0
         grab_debt = 0.0
         read_frame = False
         first_frame = True
+        next_frame_time = None
         match_history = deque(maxlen=5)
         history_target = None
         while True:
-            frame_start = time.perf_counter()
             ok, frame = capture.read()
             if not ok:
                 if args.video is not None:
@@ -607,8 +607,13 @@ def main():
                 if args.target is not None:
                     bring_window_to_front(window)
                 first_frame = False
-            elapsed_ms = (time.perf_counter() - frame_start) * 1000.0
-            wait_ms = max(1, round(target_frame_ms - elapsed_ms)) if target_frame_ms > 0 else 1
+            if frame_interval_s > 0:
+                if next_frame_time is None:
+                    next_frame_time = time.perf_counter()
+                next_frame_time += frame_interval_s
+                wait_ms = max(1, round((next_frame_time - time.perf_counter()) * 1000.0))
+            else:
+                wait_ms = 1
             key = cv2.waitKey(wait_ms) & 0xFF
             if key in (ord("q"), 27):
                 break
@@ -619,15 +624,20 @@ def main():
             if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:
                 break
 
-            grab_debt += frame_step - 1.0
-            eof = False
-            while grab_debt >= 1.0:
-                if not capture.grab():
-                    eof = True
+            if frame_interval_s > 0:
+                now = time.perf_counter()
+                overrun_s = max(0.0, now - next_frame_time)
+                if overrun_s > 0.0:
+                    next_frame_time = now
+                grab_debt += (frame_step - 1.0) + overrun_s * source_fps
+                eof = False
+                while grab_debt >= 1.0:
+                    if not capture.grab():
+                        eof = True
+                        break
+                    grab_debt -= 1.0
+                if eof:
                     break
-                grab_debt -= 1.0
-            if eof:
-                break
     finally:
         capture.release()
         cv2.destroyAllWindows()
